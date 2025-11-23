@@ -1,5 +1,9 @@
-import { GraphQLFloat, GraphQLObjectType, GraphQLString } from 'graphql';
+import { GraphQLFloat, GraphQLList, GraphQLObjectType, GraphQLString } from 'graphql';
 import { UUIDType } from '../../types/uuid.js';
+import { ProfileType } from '../profile/profile.type.js';
+import { IPrismaClient } from '../../types/prisma.js';
+import { User } from '@prisma/client';
+import { PostType } from '../post/post.type.js';
 
 export const UserType = new GraphQLObjectType({
   name: 'User',
@@ -7,5 +11,41 @@ export const UserType = new GraphQLObjectType({
     id: { type: UUIDType },
     name: { type: GraphQLString },
     balance: { type: GraphQLFloat },
+    profile: {
+      type: ProfileType,
+      resolve: async (user: User, _, { prisma }: IPrismaClient) => {
+        return await prisma.profile.findUnique({
+          where: { userId: user.id },
+        });
+      },
+    },
+    posts: {
+      type: new GraphQLList(PostType),
+      resolve: async (user: User, _, { prisma }) => {
+        return await prisma.post.findMany({
+          where: { authorId: user.id },
+        });
+      },
+    },
+    subscribedToUser: {
+      type: new GraphQLList(UserType),
+      resolve: async (user, _, { prisma }) => {
+        const subscriptions = await prisma.subscribersOnAuthors.findMany({
+          where: { authorId: user.id },
+          include: { subscriber: true },
+        });
+        return subscriptions.map((sub) => sub.subscriber);
+      },
+    },
+    userSubscribedTo: {
+      type: new GraphQLList(UserType),
+      resolve: async (user, _, { prisma }) => {
+        const subscriptions = await prisma.subscribersOnAuthors.findMany({
+          where: { subscriberId: user.id },
+          include: { author: true },
+        });
+        return subscriptions.map((sub) => sub.author);
+      },
+    },
   }),
 });
