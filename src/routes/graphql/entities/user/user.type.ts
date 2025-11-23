@@ -1,9 +1,17 @@
-import { GraphQLFloat, GraphQLList, GraphQLObjectType, GraphQLString } from 'graphql';
+import {
+  GraphQLFloat,
+  GraphQLInputObjectType,
+  GraphQLList,
+  GraphQLObjectType,
+  GraphQLString,
+} from 'graphql';
 import { UUIDType } from '../../types/uuid.js';
 import { ProfileType } from '../profile/profile.type.js';
 import { IPrismaClient } from '../../types/prisma.js';
 import { User } from '@prisma/client';
 import { PostType } from '../post/post.type.js';
+import { Static } from '@fastify/type-provider-typebox';
+import { createUserSchema } from '../../../users/schemas.js';
 
 export const UserType = new GraphQLObjectType({
   name: 'User',
@@ -49,3 +57,22 @@ export const UserType = new GraphQLObjectType({
     },
   }),
 });
+
+export const CreateUserInput = new GraphQLInputObjectType({
+  name: 'CreateUserInput',
+  fields: {
+    name: { type: GraphQLString },
+    balance: { type: GraphQLFloat },
+  },
+});
+
+export const ChangeUserInput = new GraphQLInputObjectType({
+  name: 'ChangeUserInput',
+  fields: {
+    name: { type: GraphQLString },
+    balance: { type: GraphQLFloat },
+  },
+});
+
+export type CreateUserDto = Static<(typeof createUserSchema)['body']>;
+export type ChangeUserDto = Static<(typeof createUserSchema)['body']>;
