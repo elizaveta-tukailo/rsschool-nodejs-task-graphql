@@ -21,42 +21,30 @@ export const UserType = new GraphQLObjectType({
     balance: { type: GraphQLFloat },
     profile: {
       type: ProfileType,
-      resolve: async (user: User, _, { prisma }: IPrismaClient) => {
-        return await prisma.profile.findUnique({
-          where: { userId: user.id },
-        });
+      resolve: async (user: User, _, { loaders }: IPrismaClient) => {
+        return loaders.profileLoader.load(user.id);
       },
     },
     posts: {
       type: new GraphQLList(PostType),
-      resolve: async (user: User, _, { prisma }) => {
-        return await prisma.post.findMany({
-          where: { authorId: user.id },
-        });
+      resolve: async (user: User, _, { loaders }) => {
+        return loaders.postsLoader.load(user.id);
       },
     },
     subscribedToUser: {
       type: new GraphQLList(UserType),
-      resolve: async (user, _, { prisma }) => {
-        const subscriptions = await prisma.subscribersOnAuthors.findMany({
-          where: { authorId: user.id },
-          include: { subscriber: true },
-        });
-        return subscriptions.map((sub) => sub.subscriber);
+      resolve: async (user, _, { loaders }) => {
+        return loaders.subscribedToUserLoader.load(user.id);
       },
     },
     userSubscribedTo: {
       type: new GraphQLList(UserType),
-      resolve: async (user, _, { prisma }) => {
-        const subscriptions = await prisma.subscribersOnAuthors.findMany({
-          where: { subscriberId: user.id },
-          include: { author: true },
-        });
-        return subscriptions.map((sub) => sub.author);
+      resolve: async (user, _, { loaders }) => {
+        return loaders.userSubscribedToLoader.load(user.id);
       },
     },
   }),
-});
+}) as GraphQLObjectType;
 
 export const CreateUserInput = new GraphQLInputObjectType({
   name: 'CreateUserInput',

@@ -1,4 +1,4 @@
-import { GraphQLBoolean, GraphQLList, GraphQLNonNull } from 'graphql';
+import { GraphQLBoolean, GraphQLList, GraphQLNonNull, GraphQLResolveInfo } from 'graphql';
 import { IPrismaClient } from '../../types/prisma.js';
 import { UUIDType } from '../../types/uuid.js';
 import {
@@ -8,12 +8,49 @@ import {
   CreateUserInput,
   UserType,
 } from './user.type.js';
+import { parseResolveInfo, ResolveTree } from 'graphql-parse-resolve-info';
+import { User } from '@prisma/client';
 
 export const userResolve = {
   users: {
     type: new GraphQLList(UserType),
-    resolve: async (_, __, { prisma }: IPrismaClient) => {
-      return await prisma.user.findMany();
+    resolve: async (
+      _,
+      __,
+      { prisma, loaders }: IPrismaClient,
+      info: GraphQLResolveInfo,
+    ) => {
+      const parsedInfo = parseResolveInfo(info) as ResolveTree;
+      const fields = parsedInfo?.fieldsByTypeName?.User || {};
+
+      const include = {
+        userSubscribedTo: Boolean('userSubscribedTo' in fields),
+        subscribedToUser: Boolean('subscribedToUser' in fields),
+      };
+
+      const users = await prisma.user.findMany({ include });
+
+      if (include.userSubscribedTo || include.subscribedToUser) {
+        const usersMap = new Map<string, User>();
+        users.forEach((user) => {
+          usersMap.set(user.id, user);
+        });
+        users.forEach((user) => {
+          if (user.userSubscribedTo) {
+            loaders.userSubscribedToLoader.prime(
+              user.id,
+              user.userSubscribedTo.map((sub) => usersMap.get(sub.authorId) as User),
+            );
+          }
+          if (user.subscribedToUser) {
+            loaders.subscribedToUserLoader.prime(
+              user.id,
+              user.subscribedToUser.map((sub) => usersMap.get(sub.subscriberId) as User),
+            );
+          }
+        });
+      }
+      return users;
     },
   },
   user: {
